@@ -10,10 +10,15 @@ to install.
 | `rose_3d.py` | A glowing particle rose blooms from a bud into a full flower while rotating, with a swirling stem and floating particles |
 | `couple_rose.py` | Two silhouettes face each other with a rose between them: flash, neon outline trace, gradient fill wave, shimmer, and a quote |
 
-## Install
+## Install (once)
 
-Nothing to install. You only need Python, which Termux already has
-(if not: `pkg install python`).
+```bash
+pkg update
+pkg upgrade -y
+pkg install git python
+git clone https://github.com/rafixt/termux-flowers.git
+cd termux-flowers
+```
 
 ## How to run
 
