@@ -43,6 +43,19 @@ def inside_person(x, y, side):
     return False
 
 
+
+def draw_signature(out):
+    """White RAFIxT box in the bottom-right corner."""
+    term = shutil.get_terminal_size((80, 24))
+    box = ["╭──────────╮", "│  RAFIxT  │", "╰──────────╯"]
+    x = max(1, term.columns - len(box[0]))
+    y = max(1, term.lines - 3)
+    seq = "".join(
+        f"\033[{y + i};{x}H\033[38;2;255;255;255m{line}"
+        for i, line in enumerate(box))
+    out.write((seq + "\033[0m").encode("utf-8"))
+
+
 def main():
     ap = argparse.ArgumentParser(description="Couple and rose in Termux")
     ap.add_argument("--quote", default=QUOTE)
@@ -192,6 +205,8 @@ def main():
             if is_tty:
                 out.write(b"\033[H")
             out.write("\r\n".join(lines).encode())
+            if is_tty:
+                draw_signature(out)
             if not is_tty:
                 out.write(b"\n")
             out.flush()
