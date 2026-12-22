@@ -18,6 +18,7 @@ import math
 import random
 import shutil
 import sys
+import termios
 import time
 
 FPS = 24
@@ -62,6 +63,15 @@ def main():
 
     out = sys.stdout.buffer
     is_tty = sys.stdout.isatty()
+    saved_tty = None
+    if is_tty:
+        try:
+            saved_tty = termios.tcgetattr(sys.stdin.fileno())
+            attrs = termios.tcgetattr(sys.stdin.fileno())
+            attrs[3] &= ~termios.ECHO
+            termios.tcsetattr(sys.stdin.fileno(), termios.TCSANOW, attrs)
+        except Exception:
+            saved_tty = None
     frame_no = 0
     try:
         if is_tty:
@@ -84,41 +94,54 @@ def main():
                     colours[iy][ix] = colour
 
             cx = cols / 2
-            flower_y = rows * 0.36
-            scale = min(cols * 0.40, rows * 0.85)
-            rot = t * 0.55
+            flower_y = rows * 0.34
+            scale = min(cols * 0.37, rows * 0.68)
+            rot = t * 0.35
 
-            # Stem with a gentle swirl, plus two leaves.
-            for i in range(60):
-                p = i / 59
-                y = flower_y + 2 + p * rows * 0.52
-                x = cx + math.sin(p * 5 + t * 0.8) * 2.2 * p
-                put(x, y, "│", (40, 170, 90))
-                if 0.35 < p < 0.75:
-                    leaf = math.sin((p - 0.35) / 0.4 * math.pi)
-                    for s in range(int(leaf * 7)):
-                        put(x - s, y - s * 0.35, "·", (50, 200, 110))
-                        put(x + s, y - s * 0.35 + 2, "·", (40, 180, 95))
+            # Stem: thicker, longer, gentle swirl. Leaves: filled shapes.
+            for i in range(90):
+                pr = i / 89
+                y = flower_y + scale * 0.30 + pr * rows * 0.42
+                x = cx + math.sin(pr * 4.5 + t * 0.8) * 2.0 * pr
+                put(x - 0.5, y, "│", (35, 160, 85))
+                put(x + 0.5, y, "│", (45, 185, 100))
+                for leaf_side, leaf_at in ((-1, 0.38), (1, 0.62)):
+                    d = (pr - leaf_at) / 0.20
+                    if abs(d) < 1:
+                        width = math.sqrt(1 - d * d) * min(7, cols * 0.15)
+                        for k in range(int(width)):
+                            put(x + leaf_side * (1 + k),
+                                y - k * 0.32, "●", (45, 190, 105))
 
-            # Rose head: particles sorted back-to-front.
-            drawn = []
-            for angle, radius, frac in petals:
+            # Rose head: layered petals with wavy edges, dark spiral
+            # centre, lighter outer petals. Drawn ring by ring.
+            rings = 26
+            for ring in range(rings, 0, -1):
+                frac = ring / rings
                 if frac > bloom:
                     continue
-                open_r = radius * (0.25 + 0.75 * bloom)
-                a = angle + rot
-                # Cup shape: centre sits higher, edges curl down.
-                lift = (1 - radius) * 0.55 - radius * radius * 0.35
-                x = cx + math.cos(a) * open_r * scale
-                y = flower_y + math.sin(a) * open_r * scale * 0.42 \
-                    - lift * scale * 0.35
-                depth = math.sin(a)
-                drawn.append((depth, x, y, frac, radius))
-            drawn.sort()
-            for depth, x, y, frac, radius in drawn:
-                shade = 0.35 + 0.65 * frac
-                colour = gradient(stops, shade)
-                put(x, y, "●" if radius > 0.55 else "·", colour)
+                steps = max(10, int(150 * frac))
+                petals_n = 5 + int((1 - frac) * 4)
+                for i in range(steps):
+                    ang = i / steps * math.tau + rot * (0.4 + frac)
+                    wave = math.cos(ang * petals_n + frac * 9)
+                    if wave < -0.72 and frac > 0.55:
+                        continue
+                    r = frac * (0.86 + 0.14 * wave)
+                    x = cx + math.cos(ang) * r * scale
+                    y = flower_y + math.sin(ang) * r * scale * 0.50 \
+                        - (1 - frac) * scale * 0.10
+                    shade = 0.10 + 0.80 * frac + 0.22 * wave
+                    colour = gradient(stops, shade)
+                    put(x, y, "●" if frac > 0.45 else "·", colour)
+            # Tight dark spiral in the middle.
+            for i in range(140):
+                frac = i / 140
+                ang = frac * math.tau * 3.2 + rot
+                r = frac * scale * 0.16 * bloom
+                put(cx + math.cos(ang) * r,
+                    flower_y - scale * 0.08 + math.sin(ang) * r * 0.5,
+                    "●", gradient(stops, 0.08 + frac * 0.25))
 
             # Floating motes.
             for mx, my, speed in motes:
@@ -156,6 +179,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if saved_tty is not None:
+            termios.tcsetattr(sys.stdin.fileno(), termios.TCSANOW, saved_tty)
         if is_tty:
             out.write(b"\033[?25h\033[?1049l")
             out.flush()

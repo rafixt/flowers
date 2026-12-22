@@ -18,26 +18,30 @@ import math
 import random
 import shutil
 import sys
+import termios
 import time
 
 FPS = 24
 QUOTE = "Code With Love"
 
 def inside_person(x, y, side):
-    """Silhouette test in normalised coords; side = -1 left, +1 right."""
-    # Head
-    if (x - side * 0.34) ** 2 + (y + 0.42) ** 2 < 0.16 ** 2:
+    """Head-and-shoulders silhouette; side = -1 left, +1 right."""
+    hx = side * 0.36
+    # Head: round, slightly taller than wide.
+    if ((x - hx) / 0.19) ** 2 + ((y + 0.52) / 0.26) ** 2 < 1:
         return True
-    # Hair bun / cap bump
-    if (x - side * 0.46) ** 2 + (y + 0.52) ** 2 < 0.09 ** 2:
+    # Hair bun on the outer side.
+    if ((x - side * 0.50) / 0.085) ** 2 + ((y + 0.60) / 0.11) ** 2 < 1:
         return True
-    # Shoulders and body: a widening shape below the head.
-    if y > -0.28:
-        width = 0.14 + (y + 0.28) * 0.55
-        centre = side * (0.36 + (y + 0.28) * 0.22)
-        if abs(x - centre) < width:
-            return True
+    # Neck.
+    if abs(x - hx) < 0.06 and -0.30 < y < -0.12:
+        return True
+    # Shoulders: a wide shallow ellipse, cut off at the chest.
+    if ((x - side * 0.42) / 0.30) ** 2 + ((y - 0.08) / 0.32) ** 2 < 1 \
+            and y > -0.18:
+        return True
     return False
+
 
 def main():
     ap = argparse.ArgumentParser(description="Couple and rose in Termux")
@@ -56,6 +60,15 @@ def main():
 
     out = sys.stdout.buffer
     is_tty = sys.stdout.isatty()
+    saved_tty = None
+    if is_tty:
+        try:
+            saved_tty = termios.tcgetattr(sys.stdin.fileno())
+            attrs = termios.tcgetattr(sys.stdin.fileno())
+            attrs[3] &= ~termios.ECHO
+            termios.tcsetattr(sys.stdin.fileno(), termios.TCSANOW, attrs)
+        except Exception:
+            saved_tty = None
     frame_no = 0
     try:
         if is_tty:
@@ -66,8 +79,8 @@ def main():
             cycle = t % 14.0
             grid = [[" "] * cols for _ in range(rows)]
             colours = [[None] * cols for _ in range(rows)]
-            cx, cy = cols / 2, rows / 2
-            scale = min(cols * 0.46, rows * 1.05)
+            cx, cy = cols / 2, rows * 0.40
+            scale = min(cols * 0.48, rows * 0.95)
 
             flash = max(0.0, 1 - cycle / 0.5) if cycle < 0.5 else 0
             trace = max(0.0, min(1.0, (cycle - 0.4) / 3.0))
@@ -99,31 +112,53 @@ def main():
                         colours[iy][ix] = (255, 110, 190)
                     elif wave <= fill:
                         shimmer = 0.75 + 0.25 * math.sin(t * 3 + nx * 6 + ny * 4)
-                        base = (120 + int(90 * wave), 50, 170)
-                        grid[iy][ix] = "█"
+                        base = (55 + int(45 * wave), 30, 95 + int(40 * wave))
+                        grid[iy][ix] = "▓"
                         colours[iy][ix] = tuple(int(c * shimmer) for c in base)
 
-            # The rose between them.
+            # The rose between them: layered petals, spiral centre.
             if cycle > 5:
                 bloom = min(1.0, (cycle - 5) / 2.5)
-                for i in range(260):
-                    frac = i / 260
-                    if frac > bloom:
-                        continue
-                    a = i * 2.39996 + t * 0.7
-                    r = math.sqrt(frac) * scale * 0.20
-                    x = cx + math.cos(a) * r
-                    y = cy + rows * 0.10 + math.sin(a) * r * 0.45 \
-                        - (1 - math.sqrt(frac)) * 2
-                    ix, iy = int(round(x)), int(round(y))
+                rose_y = cy + rows * 0.17
+                rose_r = min(cols * 0.14, 8) * bloom
+                for ring in range(12, 0, -1):
+                    frac = ring / 12
+                    steps = max(8, int(70 * frac))
+                    for i in range(steps):
+                        ang = i / steps * math.tau + t * 0.4
+                        wave = math.cos(ang * 5 + frac * 8)
+                        r = frac * (0.88 + 0.12 * wave) * rose_r
+                        ix = int(round(cx + math.cos(ang) * r))
+                        iy = int(round(rose_y + math.sin(ang) * r * 0.52))
+                        if 0 <= ix < cols and 0 <= iy < rows:
+                            grid[iy][ix] = "●"
+                            colours[iy][ix] = (200 + int(55 * frac),
+                                               40 + int(90 * frac), 110)
+                for i in range(60):
+                    frac = i / 60
+                    ang = frac * math.tau * 3 + t * 0.4
+                    r = frac * rose_r * 0.35
+                    ix = int(round(cx + math.cos(ang) * r))
+                    iy = int(round(rose_y - 1 + math.sin(ang) * r * 0.5))
                     if 0 <= ix < cols and 0 <= iy < rows:
                         grid[iy][ix] = "●"
-                        colours[iy][ix] = (255, 60 + int(120 * frac), 130)
-                for i in range(12):
-                    iy = int(cy + rows * 0.10 + 2 + i * 0.7)
+                        colours[iy][ix] = (150, 25, 70)
+                # Sepals, stem and a leaf.
+                for dx in (-3, -2, 2, 3):
+                    ix, iy = int(cx + dx), int(rose_y + rose_r * 0.52)
+                    if 0 <= ix < cols and 0 <= iy < rows:
+                        grid[iy][ix] = "●"
+                        colours[iy][ix] = (45, 185, 100)
+                for i in range(14):
+                    iy = int(rose_y + rose_r * 0.52 + 1 + i)
                     if iy < rows:
                         grid[iy][int(cx)] = "│"
-                        colours[iy][int(cx)] = (50, 190, 100)
+                        colours[iy][int(cx)] = (45, 185, 100)
+                        if 4 < i < 10:
+                            for k in range(1, 6 - abs(i - 7)):
+                                if int(cx) + k < cols:
+                                    grid[iy][int(cx) + k] = "●"
+                                    colours[iy][int(cx) + k] = (45, 190, 105)
 
             if flash:
                 for iy in range(rows):
@@ -138,8 +173,8 @@ def main():
                 x0 = int(cx - len(text) / 2)
                 for i, ch in enumerate(text):
                     if 0 <= x0 + i < cols:
-                        grid[rows - 3][x0 + i] = ch
-                        colours[rows - 3][x0 + i] = (255, 190, 225)
+                        grid[int(rows * 0.74)][x0 + i] = ch
+                        colours[int(rows * 0.74)][x0 + i] = (255, 190, 225)
 
             lines = []
             for y in range(rows):
@@ -171,6 +206,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if saved_tty is not None:
+            termios.tcsetattr(sys.stdin.fileno(), termios.TCSANOW, saved_tty)
         if is_tty:
             out.write(b"\033[?25h\033[?1049l")
             out.flush()
