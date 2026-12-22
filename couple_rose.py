@@ -79,7 +79,7 @@ def main():
             cycle = t % 14.0
             grid = [[" "] * cols for _ in range(rows)]
             colours = [[None] * cols for _ in range(rows)]
-            cx, cy = cols / 2, rows * 0.40
+            cx, cy = cols / 2, rows * 0.46
             scale = min(cols * 0.48, rows * 0.95)
 
             flash = max(0.0, 1 - cycle / 0.5) if cycle < 0.5 else 0

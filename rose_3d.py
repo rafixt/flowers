@@ -94,14 +94,14 @@ def main():
                     colours[iy][ix] = colour
 
             cx = cols / 2
-            flower_y = rows * 0.34
+            flower_y = rows * 0.38
             scale = min(cols * 0.37, rows * 0.68)
             rot = t * 0.35
 
             # Stem: thicker, longer, gentle swirl. Leaves: filled shapes.
             for i in range(90):
                 pr = i / 89
-                y = flower_y + scale * 0.30 + pr * rows * 0.42
+                y = flower_y + scale * 0.30 + pr * rows * 0.34
                 x = cx + math.sin(pr * 4.5 + t * 0.8) * 2.0 * pr
                 put(x - 0.5, y, "│", (35, 160, 85))
                 put(x + 0.5, y, "│", (45, 185, 100))
