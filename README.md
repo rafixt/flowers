@@ -12,6 +12,9 @@ to install.
 | `flame_lily.py` | Two sparks weave a burning bouquet |
 | `higanbana.py` | Red spider lilies made of points, swaying |
 | `couple_rose.py` | Two silhouettes face each other with a rose between them: flash, neon outline trace, gradient fill wave, shimmer, and a quote |
+| `garden.py` | Moonlit garden grows from seeds with fireflies |
+| `bouquet_3d.py` | Roses and tulips in wrapping paper with a bow |
+| `rose_dust.py` | A rose blooms from swirling dust |
 
 ## Install (once)
 
@@ -27,6 +30,9 @@ cd flowers
 
 ```bash
 python rose_3d.py
+python rose_dust.py
+python bouquet_3d.py
+python garden.py
 python higanbana.py
 python flame_lily.py
 python ice_flower.py
